@@ -3,7 +3,14 @@
   <!-- We use a custom world for the rrbot so that the camera angle is launched correctly -->
 
   <world name="default">
-  
+
+    <!-- Publish /gazebo/model_states and /gazebo/link_states so hand_planner
+         can read live object poses for the teleop pick key (P). Harmless on
+         hardware: this file is only used by the Gazebo launch. -->
+    <plugin name="gazebo_ros_state" filename="libgazebo_ros_state.so">
+      <update_rate>10.0</update_rate>
+    </plugin>
+
     <physics type="ode">
       <gravity>0 0 -9.81</gravity>
       <simbody>

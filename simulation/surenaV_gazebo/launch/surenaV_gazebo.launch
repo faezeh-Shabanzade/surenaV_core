@@ -6,6 +6,9 @@
   <arg name="gui" default="true"/>
   <arg name="headless" default="false"/>
   <arg name="debug" default="false"/>
+  <!-- Manipulation scene: table + graspable objects in front of the robot.
+       table:=none (default) | low (top at 0.85 m) | high (top at 1.00 m) -->
+  <arg name="table" default="none"/>
 
   <!-- LAUNCH GAZEBO  -->
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
@@ -24,6 +27,16 @@
   <!-- SPAWN THE ROBOT IN GAZEBO -->
   <node name="urdf_spawner" pkg="gazebo_ros" type="spawn_model" respawn="false" output="screen"
     args="-urdf -model surenaV -param robot_description"/>
+
+  <!-- OPTIONAL MANIPULATION SCENE: table in front of the robot (front edge at
+       x = 0.30 m, 1.0 m wide across y) with two 4 cm cubes, a can and a ball on
+       top. Grasp them with the teleop grip keys (Q/W right, A/S left). -->
+  <node name="table_spawner" pkg="gazebo_ros" type="spawn_model" respawn="false"
+    if="$(eval arg('table') != 'none')"
+    args="-sdf -file $(find surenaV_gazebo)/models/table_$(arg table).sdf -model manipulation_table"/>
+  <node name="objects_spawner" pkg="gazebo_ros" type="spawn_model" respawn="false"
+    if="$(eval arg('table') != 'none')"
+    args="-sdf -file $(find surenaV_gazebo)/models/objects_$(arg table).sdf -model table_objects"/>
 
   <!-- LAUNCH THE CONTROLLERS AND THE BRIDGE NODE -->
   <!-- This will load the controller configurations, spawn them, and start the bridge node -->
