@@ -1,9 +1,14 @@
 #include "RobotManager.h"
 
+#include <limits>
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
 // --- CONSTRUCTOR ---
 RobotManager::RobotManager(ros::NodeHandle *n) : 
     nh_(n),
-    simulation(false)
+    simulation(true)
 {
     hand_manager_ = std::make_unique<HandManager>(nh_);
     gait_manager_ = std::make_unique<GaitManager>(nh_);
@@ -14,6 +19,7 @@ RobotManager::RobotManager(ros::NodeHandle *n) :
     execute_scenario_service_ = nh_->advertiseService("execute_scenario_srv", &RobotManager::execute_scenario_callback, this);
     combined_motor_pub_       = nh_->advertise<std_msgs::Int32MultiArray>("jointdata/qc", 100);
     combined_gazebo_pub_      = nh_->advertise<std_msgs::Float64MultiArray>("/joint_angles_gazebo", 100);
+    finger_gazebo_pub_        = nh_->advertise<std_msgs::Float64MultiArray>("/finger_angles_gazebo", 100);
     publish_trigger_sub_      = nh_->subscribe("robot_manager/publish_trigger", 1, &RobotManager::publishTriggerCallback, this);
     joint_command_service_    = nh_->advertiseService("joint_command", &RobotManager::jointCommandCallback, this);
 }
@@ -516,12 +522,6 @@ void RobotManager::publishCombinedMotorCommands() {
             combined_gazebo_command_msg_.data.push_back(hand_gazebo_commands[i]);
 
         // -------------------------
-        // Finger commands
-        // -------------------------
-        for (int i = 0; i < 8; ++i) {
-            combined_gazebo_command_msg_.data.push_back(finger_motor_commands[i]);
-        }
-        // -------------------------
         // Override shoulders if gait provides values
         // -------------------------
         if (gait_gazebo_commands[12] != 0.0)
@@ -532,6 +532,15 @@ void RobotManager::publishCombinedMotorCommands() {
 
         combined_gazebo_pub_.publish(combined_gazebo_command_msg_);
 
+        // -------------------------
+        // Finger joints for Gazebo: 22 values (11 per hand), each entry already
+        // contains the actuated joint angles AND the mimic-coupled distal angles
+        // computed by FingerControl::applyServoPositions().
+        // -------------------------
+        const std::vector<double>& finger_gazebo_commands = hand_manager_->getFingerGazeboCommands();
+        std_msgs::Float64MultiArray finger_msg;
+        finger_msg.data = finger_gazebo_commands;
+        finger_gazebo_pub_.publish(finger_msg);
         // for (size_t i = 0; i < combined_gazebo_command_msg_.data.size(); ++i) {
         //     std::cout << combined_gazebo_command_msg_.data[i];
         //     if (i < combined_gazebo_command_msg_.data.size() - 1) std::cout << ", ";
@@ -541,6 +550,24 @@ void RobotManager::publishCombinedMotorCommands() {
 
 }
 
+
+// --- Single-joint direct angle service (simulation only) ---
+// Body joints (29) and the 12 actuated finger joints are accepted. Mimic finger
+// joints (upper_finger1..4, upper_thumb) are driven by their parent joint and are
+// rejected here. Angle is given in degrees; finger angles are also mirrored into
+// FingerControl's servo state so subsequent animations start from the new pose.
+void RobotManager::publishJointCommand(const std::string& joint_name, double angle_rad) {
+    std::lock_guard<std::mutex> lock(joint_pub_mutex_);
+    auto it = joint_pub_cache_.find(joint_name);
+    if (it == joint_pub_cache_.end()) {
+        ros::Publisher pub = nh_->advertise<std_msgs::Float64>(
+            "/surenaV/" + joint_name + "_position_controller/command", 10);
+        it = joint_pub_cache_.emplace(joint_name, pub).first;
+    }
+    std_msgs::Float64 msg;
+    msg.data = angle_rad;
+    it->second.publish(msg);
+}
 
 // --- Main Function ---
 int main(int argc, char **argv) {
