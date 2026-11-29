@@ -15,6 +15,7 @@ find_package(catkin REQUIRED COMPONENTS
   std_srvs
   message_generation
   geometry_msgs
+  gazebo_msgs
 )
 
 ## System dependencies are found with CMake's conventions
@@ -73,6 +74,7 @@ add_service_files(
   MoveHandsGeneral.srv
   FingerControl.srv
   FingerScenario.srv
+  FingerAnimation.srv
   arm_back_to_home.srv
 )
 
