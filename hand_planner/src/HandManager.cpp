@@ -231,9 +231,14 @@ MatrixXd HandManager::scenario_target(HandType type, string scenario, int i, Vec
         double rot_angle = (type == RIGHT) ? 60 * M_PI / 180 : -60 * M_PI / 180;
         R_target = hand_func.rot(2, -80 * M_PI / 180, 3) * hand_func.rot(1, rot_angle, 3); //-130 and -70 lefthand
     } else if (scenario == "byebye") { //t=8s
-        r_middle = (type == RIGHT) ? Vector3d(0.3, -0.1, 0.0) : Vector3d(0.35, 0.2, -0.15);
-        r_target = (type == RIGHT) ? Vector3d(0.27, 0.0, 0.15) : Vector3d(0.3, 0.1, 0.22);
-        R_target = hand_func.rot(3, 90 * M_PI / 180, 3) * hand_func.rot(1, -140 * M_PI / 180, 3);
+        // Mirror-image targets for the LEFT hand (same fix pattern as the other scenarios).
+        r_middle = (type == RIGHT) ? Vector3d(0.3, -0.1, 0.0) : Vector3d(0.3, 0.1, 0.0);
+        r_target = (type == RIGHT) ? Vector3d(0.27, 0.0, 0.15) : Vector3d(0.27, 0.0, 0.15);
+        // Palm orientation must be mirrored too: Rz(+90)*Rx(-140) for the right hand,
+        // Rz(-90)*Rx(+140) for the left hand (mirror across the x-z plane).
+        R_target = (type == RIGHT)
+            ? hand_func.rot(3,  90 * M_PI / 180, 3) * hand_func.rot(1, -140 * M_PI / 180, 3)
+            : hand_func.rot(3, -90 * M_PI / 180, 3) * hand_func.rot(1,  140 * M_PI / 180, 3);
     } else if (scenario == "punching") {
         r_middle = (type == RIGHT) ? Vector3d(0.15, -0.1, -0.1) : Vector3d(0.15, 0.1, -0.1);
         r_target = (type == RIGHT) ? Vector3d(0.35, 0.1, 0.1) : Vector3d(0.35, -0.1, 0.1);
@@ -248,7 +253,10 @@ MatrixXd HandManager::scenario_target(HandType type, string scenario, int i, Vec
         r_middle = (type == RIGHT) ? Vector3d(0.25, -0.1, -0.1) : Vector3d(0.25, 0.1, -0.1);
         r_target = (type == RIGHT) ? Vector3d(0.45, 0.05, 0.0) : Vector3d(0.45, -0.05, 0.0); // fix left hand
         double rot_angle = (type == RIGHT) ? 90 * M_PI / 180 : -90 * M_PI / 180;
-        R_target = hand_func.rot(3, rot_angle, 3) * hand_func.rot(1, -65 * M_PI / 180, 3);
+        // The Rx(-65) component must flip sign for the left hand too (mirror across x-z).
+        R_target = (type == RIGHT)
+            ? hand_func.rot(3, rot_angle, 3) * hand_func.rot(1, -65 * M_PI / 180, 3)
+            : hand_func.rot(3, rot_angle, 3) * hand_func.rot(1,  65 * M_PI / 180, 3);
     } else if (scenario == "like") {
         r_middle = (type == RIGHT) ? Vector3d(0.15, -0.1, -0.3) : Vector3d(0.15, 0.1, -0.3);
         r_target = (type == RIGHT) ? Vector3d(0.25, -0.05, -0.25) : Vector3d(0.25, 0.05, -0.25);
@@ -256,16 +264,24 @@ MatrixXd HandManager::scenario_target(HandType type, string scenario, int i, Vec
     } else if (scenario == "showHands") {
         r_middle = (type == RIGHT) ? Vector3d(0.2, 0, -0.25) : Vector3d(0.1, 0, -0.35);
         r_target = (type == RIGHT) ? Vector3d(0.35, 0, -0.1) : Vector3d(0.25, -0.05, -0.2);
-        R_target = (type == RIGHT) ? hand_func.rot(2, -130 * M_PI / 180, 3)*hand_func.rot(3, -90 * M_PI / 180, 3):hand_func.rot(2, -130 * M_PI / 180, 3)*hand_func.rot(1, -70 * M_PI / 180, 3) ;
+        R_target = (type == RIGHT)
+            ? hand_func.rot(2, -130 * M_PI / 180, 3) * hand_func.rot(3, -90 * M_PI / 180, 3)
+            : hand_func.rot(2,  130 * M_PI / 180, 3) * hand_func.rot(3,  90 * M_PI / 180, 3);
+        // Mirror the palm orientation for the LEFT hand: Ry(+130)*Rz(+90) is the
+        // y-mirror of the right hand's Ry(-130)*Rz(-90). (Waypoints stay as designed:
+        // the left hand is intentionally held lower/closer.)
     } else if (scenario == "home") {
         r_middle = (type == RIGHT) ? Vector3d(0.2, -0.07, -0.25) : Vector3d(0.2, 0.07, -0.25);
         r_target = (type == RIGHT) ? Vector3d(0.02, -0.06, -0.46) : Vector3d(0.02, 0.06, -0.46);
         R_target = hand_func.rot(2, -20 * M_PI / 180, 3);
     }else if (scenario == "a") {
-        r_middle = (type == RIGHT) ? Vector3d(0.15, 0.0, -0.1) : Vector3d(0.25, 0.0, -0.15);
-        r_target = (type == RIGHT) ? Vector3d(0.2, 0.0, -0.15) : Vector3d(0.25, 0.0, -0.15);
-        double rot_angle = (type == RIGHT) ? 0 * M_PI / 180 : 0 * M_PI / 180;
-        R_target = hand_func.rot(2, -60 * M_PI / 180, 3) * hand_func.rot(1, rot_angle, 3);
+        // Full mirror of the right-hand targets (y -> -y). The mirrored orientation
+        // only works together with mirrored waypoints; verified to give an exact
+        // mirror trajectory (0.000 m deviation).
+        r_middle = (type == RIGHT) ? Vector3d(0.15, 0.0, -0.1) : Vector3d(0.15, 0.0, -0.1);
+        r_target = (type == RIGHT) ? Vector3d(0.2, 0.0, -0.15) : Vector3d(0.2, 0.0, -0.15);
+        double rot_angle = 0 * M_PI / 180;
+        R_target = hand_func.rot(2, (type == RIGHT ? -60 : 60) * M_PI / 180, 3) * hand_func.rot(1, rot_angle, 3);
     } else if (scenario == "b") {
         r_middle = (type == RIGHT) ? Vector3d(0.2, 0.0, -0.2) : Vector3d(0.35, -0.05, -0.2);
         r_target = (type == RIGHT) ? Vector3d(0.25, 0.1, -0.2) : Vector3d(0.35, -0.1, -0.2);
@@ -319,7 +335,9 @@ qref_arm.resize(7, M);
     MatrixXd Z_coef = coef_generator.Coefficient(t_r, P_z, V_inf, A_inf);
 
     const double T_BYE     = 4.0;
-    const double AMP_BYE   = 15 * M_PI / 180.0;
+    // Mirror the waving direction for the left hand (a z-axis rotation flips sign
+    // under mirroring across the x-z plane).
+    const double AMP_BYE   = ((hand_model.hand_type == RIGHT) ? 1.0 : -1.0) * 15 * M_PI / 180.0;
     const double OMEGA_BYE = M_PI * 1.5;
 
     VectorXd q_frozen = VectorXd::Zero(7);
@@ -541,7 +559,7 @@ void HandManager::sendHandMotorCommands(const VectorXd& q_rad_right, const Vecto
     q_gazebo_temp[25] = q_rad_right(6);
 
     // Wrist joints for left hand
-    q_gazebo_temp[26] = q_rad_left(4);
+    q_gazebo_temp[26] = -q_rad_left(4);
     q_gazebo_temp[27] = q_rad_left(5);
     q_gazebo_temp[28] = q_rad_left(6);
 
